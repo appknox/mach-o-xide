@@ -7,6 +7,7 @@ on the command line are opened too and summarised (local testdata).
 usage: python -I python/tests/smoke.py [macho ...]
 """
 
+import json
 import os
 import struct
 import sys
@@ -74,8 +75,48 @@ def check_synthetic() -> None:
         afij = m.rz_afij(BASE + TEXT_OFF)
         assert afij and all(f["signature"] == f["name"] + "();" for f in afij), afij
         assert isinstance(m.rz_axtj(BASE + CSTR_OFF), list)
+        check_rizin_dropin(path, m)
         m.prewarm()
         print(f"synthetic ok: {len(strings)} string(s), {m.function_count} function(s), refs {refs}")
+
+
+def check_rizin_dropin(path: str, m) -> None:
+    """`machoxide.rizin.RzCore` answers as Rizin's bindings do, from the rz_* views."""
+    from machoxide import rizin
+
+    core = rizin.RzCore()
+    assert core.cmd_str("aflj") == "[]\n" and core.cmd_str("icj") is None  # no file yet
+    assert core.file_open_load(path + ".missing") is False
+    assert core.cmd_str("e analysis.timeout=60") == "" and core.cmd_str("e analysis.timeout") == "60\n"
+    assert core.file_open_load(path) is True
+    assert core.cmd_str("aflj") == "[]\n"  # before aa, as in Rizin
+    assert core.cmd_str(f"afbj @ {BASE + TEXT_OFF:#x}") is None and core.cmd_str(f"pdfj @ {BASE + TEXT_OFF}") is None
+    assert core.cmd_str("aa") == ""
+    aa = json.loads(core.cmd_str("aflj"))
+    assert aa == m.rz_aflj(profile="aa") and aa, aa
+    assert json.loads(core.cmd_str(f"afbj @ {aa[0]['name']}")) == m.rz_afbj(aa[0]["offset"], profile="aa")
+    assert core.cmd_str("afbj @ 0x1") is None
+    assert core.cmd_str("aaa") == ""
+    assert json.loads(core.cmd_str("aflj")) == m.rz_aflj()
+    assert json.loads(core.cmd_str(f"afij @ {BASE + TEXT_OFF:#x}")) == m.rz_afij(BASE + TEXT_OFF)
+    assert json.loads(core.cmd_str(f"pdfj @ {BASE + TEXT_OFF:#x}")) == m.rz_pdfj(BASE + TEXT_OFF, xrefs=True)
+    assert json.loads(core.cmd_str(f"axtj @ {BASE + CSTR_OFF:#x}")) == m.rz_axtj(BASE + CSTR_OFF)
+    for cmd, view in (("icj", m.rz_icj), ("iij", m.rz_iij), ("izzj", m.rz_izzj)):
+        out = core.cmd_str(cmd)
+        assert out.endswith("\n") and json.loads(out) == view(), cmd
+    for bad in ("pdc @ 0x0", "aflj~foo", "afbj", "aflj; izzj"):
+        try:
+            core.cmd_str(bad)
+        except NotImplementedError:
+            pass
+        else:
+            raise AssertionError(f"{bad!r} must raise NotImplementedError")
+    try:
+        _ = core.cons
+    except NotImplementedError:
+        pass
+    else:
+        raise AssertionError("an RzCore attribute that is not provided must raise NotImplementedError")
 
 
 def check_table_filters(rz, fns) -> None:

@@ -30,7 +30,7 @@ license-files = ["licenses/*"]
 test = ["pytest>=8"]
 
 [project.urls]
-Repository = "https://github.com/Tanay-27/mach-o-xide"
+Repository = "https://github.com/appknox/mach-o-xide"
 
 [tool.maturin]
 # The native module is machoxide._machoxide; machoxide/ (Python) re-exports it.
