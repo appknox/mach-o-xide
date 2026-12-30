@@ -1273,9 +1273,9 @@ mod tests {
 
     /// A random state: registers often near the image, so loads read it.
     fn randomise(e: &mut Emu, r: &mut Rng, len: u64) {
-        for i in 0..32 {
+        for x in e.x.iter_mut().take(32) {
             let v = r.next();
-            e.x[i] = match v % 4 {
+            *x = match v % 4 {
                 0 => BASE + (v >> 8) % len,
                 1 => (v >> 8) % 64,
                 _ => v,

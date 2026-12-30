@@ -274,9 +274,7 @@ impl Regs {
         self.set(r, UNKNOWN);
     }
     fn clobber_call(&mut self) {
-        for r in 0..=18 {
-            self.0[r] = UNKNOWN;
-        }
+        self.0[..=18].fill(UNKNOWN);
         self.0[30] = UNKNOWN;
     }
     /// Keep only the values both states agree on. Returns whether `self` changed.
@@ -406,7 +404,7 @@ fn chained_locations(bin: &MachOBinary) -> Option<Vec<u32>> {
     let starts = u32le(d, 4)? as usize;
     let seg_count = u32le(d, starts)? as usize;
     let mut out = Vec::new();
-    for s in 0..seg_count.min(bin.lc.segments.len()) {
+    for (s, seg) in bin.lc.segments.iter().enumerate().take(seg_count) {
         let info = u32le(d, starts + 4 + s * 4).unwrap_or(0) as usize;
         if info == 0 {
             continue;
@@ -422,7 +420,6 @@ fn chained_locations(bin: &MachOBinary) -> Option<Vec<u32>> {
             2 | 6 => (4, 0xfff),
             _ => continue,
         };
-        let seg = &bin.lc.segments[s];
         let seg_end = seg.fileoff.saturating_add(seg.filesize).min(b.len() as u64);
         for p in 0..u64::from(page_count) {
             let Some(start) = u16le(d, at + 22 + 2 * p as usize) else { break };
